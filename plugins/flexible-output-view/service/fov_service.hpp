@@ -103,6 +103,11 @@ public:
      */
 	const char *getConnectInfo(uint32_t type) noexcept;
 
+     /**
+      * @brief This function sends the stop message to the backend
+      */
+     void sendStopRequest() const noexcept;
+
 private:
 	std::string backendURL; /**< Configured base address for backend HTTP API orchestration. */
 	std::string srtURL;     /**< Resolved target ingestion endpoint URL for the multi-track stream output. */
