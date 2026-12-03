@@ -156,7 +156,7 @@ void OBSBasicSettings::updateFOVUseGlobalSettings()
 	SaveCheckBox(ui->FOVCustomTrackSettings, "FOV", "VideoTrackSettingsUseGlobal");
 
 	if (ui->FOVCustomTrackSettings->isChecked()) {
-		ui->advOutVTrackSelect->clear();
+		ui->advOutVTrackSelect->setCurrentIndex(-1);
 	}
 	LoadAdvOutputStreamingEncoderProperties(false);
 }
