@@ -25,6 +25,8 @@ option(ENABLE_HEVC "Enable HEVC encoders" ON)
 option(ENABLE_FOV_DEBUG_SRT "Enable SRT stream debugging for flexible-output-view" OFF)
 option(FOV_INTEGRATION_TEST "Build FOV as an integration test" OFF)
 set(FOV_INTEGRATION_TEST_KEY "IntegrationTestKey" CACHE STRING "Key for FOV integration test")
+set(FOV_INTEGRATION_TEST_SERVER "IntegrationTestKey" CACHE STRING "Server URL for FOV integration test")
+
 
 add_subdirectory(libobs)
 if(OS_WINDOWS)

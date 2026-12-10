@@ -12,6 +12,7 @@ target_link_libraries(fov-integration-test INTERFACE obs-studio)
 
 target_compile_definitions(fov-integration-test PRIVATE
     FOV_INTEGRATION_TEST_KEY=\"${FOV_INTEGRATION_TEST_KEY}\"
+    FOV_INTEGRATION_TEST_SERVER=\"${FOV_INTEGRATION_TEST_SERVER}\"
 )
 
 set_target_properties_obs(fov-integration-test PROPERTIES FOLDER plugins PREFIX "")
