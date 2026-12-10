@@ -60,7 +60,7 @@ public:
 	 * @return false False if system is uninitialized, source is null, or source is not found.
 	 * @note Thread-safe. Acquires systemMutex internally.
 	 */
-	bool removeSource(obs_source_t *source);
+	bool removeSource(const obs_source_t *source);
 
 	/**
 	 * @brief Remove all active sources and tracks from the FOVSystem.
@@ -329,7 +329,8 @@ inline bool checkIsFOV(const obs_service_t *service)
  * @brief Check if FOV multitrack local recording is availabled using the selected output
  * @param conf Config
  */
-inline bool isFOVMultitrackRecAvailable(config_t * conf, const char *section = "SimpleOutput", const char *name = "RecFormat2")
+inline bool isFOVMultitrackRecAvailable(config_t *conf, const char *section = "SimpleOutput",
+					const char *name = "RecFormat2")
 {
 	const char *recFormat = config_get_string(conf, section, name);
 
