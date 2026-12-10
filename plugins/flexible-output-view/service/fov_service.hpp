@@ -22,9 +22,9 @@
 #include "curl_wrapper.hpp"
 
 #ifdef DEBUG_SRT_STREAM
-     #define API_FFMPEG_START_ROUTE "/ffmpeg/register/debug" /** Debug API URL */
+#define API_FFMPEG_START_ROUTE "/ffmpeg/register/debug" /** Debug API URL */
 #else
-     #define API_FFMPEG_START_ROUTE "/ffmpeg/register"  /**< API route used to initiate multi-track streaming. */
+#define API_FFMPEG_START_ROUTE "/ffmpeg/register"  /**< API route used to initiate multi-track streaming. */
 #endif
 
 #define API_FFMPEG_STOP_ROUTE "/ffmpeg/stop"       /**< API route used to terminate multi-track streaming. */
@@ -103,6 +103,11 @@ public:
      */
 	const char *getConnectInfo(uint32_t type) noexcept;
 
+	/**
+      * @brief This function sends the stop message to the backend
+      */
+	void sendStopRequest() const noexcept;
+
 private:
 	std::string backendURL; /**< Configured base address for backend HTTP API orchestration. */
 	std::string srtURL;     /**< Resolved target ingestion endpoint URL for the multi-track stream output. */
@@ -111,8 +116,8 @@ private:
 	size_t nbAudioTracks;   /**< Cached count tracking the number of active concurrent audio buses. */
 	nlohmann::json videoTrackNames;
 	nlohmann::json audioTrackNames;
-	bool started;           /**< Internal state tracking flag confirming if backend session signaling has executed successfully. */
-	bool active;            /**< True once OBS has successfully activated the service for the current stream. */
+	bool started; /**< Internal state tracking flag confirming if backend session signaling has executed successfully. */
+	bool active; /**< True once OBS has successfully activated the service for the current stream. */
 };
 
 bool obs_array_to_json(obs_data_array_t *array, nlohmann::json &json_out, const std::string &objectName = "");

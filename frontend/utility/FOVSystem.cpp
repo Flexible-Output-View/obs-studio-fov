@@ -443,7 +443,7 @@ void FOVSystem::addSourceInternal(obs_source_t *source)
  * @return true True on success.
  * @return false False if isInit is false, if source is null, or if the source is not found in tracking deques.
  */
-bool FOVSystem::removeSource(obs_source_t *source)
+bool FOVSystem::removeSource(const obs_source_t *source)
 {
 	std::lock_guard<std::mutex> lock(systemMutex);
 	return removeSourceInternal(source);

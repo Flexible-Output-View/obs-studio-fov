@@ -28,16 +28,17 @@ public:
      * @brief Construct a new SimpleCurlException object from a CURLcode.
      * @param[in] code The native libcurl error code.
      */
-	SimpleCurlException(CURLcode code) : curlCode(code)
+	explicit SimpleCurlException(CURLcode code)
+		: message("CURL Error (" + std::to_string(code) + "): " + curl_easy_strerror(code)),
+		  curlCode(code)
 	{
-		message = "CURL Error (" + std::to_string(code) + "): " + curl_easy_strerror(code);
 	}
 
 	/**
      * @brief Construct a new SimpleCurlException object with a custom error message.
      * @param[in] customMsg String containing the custom internal error description.
      */
-	SimpleCurlException(const std::string &customMsg)
+	explicit SimpleCurlException(const std::string &customMsg)
 		: message("SimpleCurl Internal: " + customMsg),
 		  curlCode(CURLE_OK)
 	{
