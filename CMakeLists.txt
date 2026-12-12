@@ -24,6 +24,8 @@ option(ENABLE_HEVC "Enable HEVC encoders" ON)
 # FOV Specific debug flags
 option(ENABLE_FOV_DEBUG_INGEST "Enable ingest stream debugging for flexible-output-view" OFF)
 option(FOV_INTEGRATION_TEST "Build FOV as an integration test" OFF)
+set(FOV_INTEGRATION_TEST_KEY "IntegrationTestKey" CACHE STRING "Key for FOV integration test")
+set(FOV_INTEGRATION_TEST_SERVER "IntegrationTestKey" CACHE STRING "Server URL for FOV integration test")
 
 add_subdirectory("${CMAKE_SOURCE_DIR}/deps/moq/rs/libmoq")
 

@@ -25,27 +25,34 @@ static const char *fov_video_codecs[] = {"h264", nullptr}; /**< Array containing
 /**
  * @brief Check if a URL is valid according to the defined protocols
  * @param[in] url The input URL
- * @param[in] protocols Valid protocols separated by |
+ * @param[in] protocols Valid protocols separated by | (e.g., "http|https|srt")
  * @return true The URL is valid
  * @return false The URL is invalid
  */
 static bool checkURL(const std::string &url, const std::string &protocols = "http|https")
 {
-	const auto regexPatternStr = "((" + protocols +
-				     ")://)"
-				     "(([a-zA-Z0-9.-]+\\.[a-z]{2,6})|"
-				     "(localhost)|"
-				     "(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}))"
-				     "(:\\d{1,5})?"
-				     "([/?][-a-zA-Z0-9@:%._\\+~#?&//=]*)?";
-
-	const std::regex pattern(regexPatternStr);
-
-	if (url.empty() || url.size() <= 6) {
+	if (url.empty() || url.size() <= 6 || protocols.empty()) {
 		return false;
 	}
 
-	return (std::regex_match(url, pattern));
+	const std::string domain = "(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+"
+				   "(?:xn--[a-zA-Z0-9-]{2,59}|[a-zA-Z]{2,63})";
+
+	const std::string ipv4 = "(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}"
+				 "(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])";
+
+	const std::string ipv6 = "\\[(?:[0-9a-fA-F:]+(?::" + ipv4 + ")?)\\]";
+
+	const std::string regexPatternStr = "^(?:" + protocols +
+					    ")://"
+					    "(?:" +
+					    domain + "|localhost|" + ipv4 + "|" + ipv6 +
+					    ")"
+					    "(?::[0-9]{1,5})?"
+					    "(?:[/?#][^\\s]*)?$";
+
+	const std::regex pattern(regexPatternStr, std::regex::ECMAScript);
+	return std::regex_match(url, pattern);
 }
 
 /**
@@ -145,7 +152,7 @@ void FOVService::update(obs_data_t *settings) noexcept
 	std::string server = obs_data_get_string(settings, "server");
 	std::string key = obs_data_get_string(settings, "key");
 	if (!server.empty()) {
-		const std::string badSymbols = "/\\#-;=?!-[]_@^`~{}<>*+.\"&";
+		const std::string badSymbols = "/\\#-;=?!-[]@^`~{}<>*+.\"&";
 
 		if (badSymbols.find(server.at(server.length() - 1)) != badSymbols.npos) {
 			server.erase(server.end() - 1, server.end());
@@ -240,10 +247,6 @@ const char *FOVService::getURL(void) noexcept
 		return nullptr;
 	}
 
-	// Only reuse a cached URL once the service is actually active. If OBS
-	// failed before activating it (for example because the SRT listener was
-	// unavailable), the next start must register again instead of reusing a
-	// dead session.
 	if (started && active) {
 		return ingestURL.c_str();
 	}
@@ -280,43 +283,70 @@ const char *FOVService::getURL(void) noexcept
 		request.setRequestPayload(jsonPayload.dump());
 		request.performRequest(3);
 
-		if (request.getResponseCode() == 200) {
+		const int statusCode = request.getResponseCode();
+		const std::string responseBody = request.getResponseContent();
+
+		if (statusCode == 200) {
 			blog(LOG_INFO,
 			     "FOV Service backend acknowledged %zu video tracks and %zu audio tracks [HTTP %d]: %s\n",
-			     nbVideoTracks, nbAudioTracks, request.getResponseCode(),
-			     request.getResponseContent().c_str());
+			     nbVideoTracks, nbAudioTracks, statusCode, responseBody.c_str());
+
+			nlohmann::json response;
+			try {
+				response = nlohmann::json::parse(responseBody);
+			} catch (const nlohmann::json::parse_error &e) {
+				blog(LOG_ERROR, "FOV Service invalid JSON response: %s\n", e.what());
+				this->ingestURL.clear();
+				started = false;
+				sendStopRequest();
+				return "\0";
+			}
+
+			if (!response.contains("ingestUrl") || !response["ingestUrl"].is_string()) {
+				blog(LOG_ERROR, "FOV Service received incomplete response: %s\n", responseBody.c_str());
+				this->ingestURL.clear();
+				started = false;
+				sendStopRequest();
+				return "\0";
+			}
+
+			const std::string tmpURL = response["ingestUrl"].get<std::string>();
+			if (!checkURL(tmpURL, "srt") && !checkURL(tmpURL, "http") && !checkURL(tmpURL, "https")) {
+				blog(LOG_ERROR, "FOV Service got invalid ingest URL: %s\n", tmpURL.c_str());
+				this->ingestURL.clear();
+				started = false;
+				sendStopRequest();
+				return "\0";
+			}
+
+			this->ingestURL = tmpURL;
 			started = true;
-			nlohmann::json response = nlohmann::json::parse(request.getResponseContent());
-			if (!response.contains("ingestUrl")) {
-				blog(LOG_ERROR, "FOV Service received incomplete response: %s\n",
-				     request.getResponseContent().c_str());
-				return "\0";
-			}
-			ingestURL = response["ingestUrl"].get<std::string>();
-
-			if (!checkURL(ingestURL, (ismoq) ? "http|https" : "srt")) {
-				blog(LOG_ERROR, "FOV Service got invalid ingest URL: %s\n", ingestURL.c_str());
-				return "\0";
-			}
-
-			blog(LOG_INFO, "FOV Service got SRT url = %s\n", ingestURL.c_str());
+			blog(LOG_INFO, "FOV Service got ingest url = %s\n", ingestURL.c_str());
 			return ingestURL.c_str();
 
-		} else if (request.getResponseCode() == 409 && !ingestURL.empty()) {
-			// The backend still owns the previous registration (its SRT
-			// listener is alive), so the cached URL is still valid.
+		} else if (statusCode == 409 && !ingestURL.empty()) {
 			blog(LOG_WARNING, "FOV: Stream already registered, reusing SRT url = %s\n", ingestURL.c_str());
 			started = true;
 			return ingestURL.c_str();
 
+		} else if (statusCode == 409) {
+			blog(LOG_WARNING,
+			     "FOV: Stream already registered with no cached SRT URL; releasing stale session\n");
+			this->srtURL.clear();
+			started = false;
+			sendStopRequest();
+			return "\0";
+
 		} else {
-			blog(LOG_ERROR, "FOV: Backend returned error [HTTP %d]: %s\n", request.getResponseCode(),
-			     request.getResponseContent().c_str());
+			blog(LOG_ERROR, "FOV: Backend returned error [HTTP %d]: %s\n", statusCode,
+			     responseBody.c_str());
+			started = false;
 			return "\0";
 		}
 
 	} catch (const std::exception &e) {
 		blog(LOG_ERROR, "FOV Service error: %s\n", e.what());
+		started = false;
 		return "\0";
 	}
 }
@@ -332,13 +362,11 @@ void FOVService::activate(obs_data_t *) noexcept
 }
 
 /**
- * @brief Deactivate the service and notify the backend API to terminate the streaming session. Dispatches the notification request on an isolated asynchronous background worker thread.
+ * @brief This function sends the stop message to the backend
  */
-void FOVService::deactivate(void) noexcept
+void FOVService::sendStopRequest() const noexcept
 {
-	blog(LOG_INFO, "FOV Service deactivated\n");
-
-	std::string APIRoute = backendURL + API_FFMPEG_STOP_ROUTE;
+	std::string stopRoute = backendURL + API_FFMPEG_STOP_ROUTE;
 	std::string protocol;
 
 	if (service != nullptr) {
@@ -348,33 +376,40 @@ void FOVService::deactivate(void) noexcept
 		APIRoute = backendURL + API_MOQ_STOP_ROUTE;
 	}
 
-	if (!checkURL(APIRoute)) {
-		blog(LOG_ERROR, "FOV Service got invalid server URL: %s\n", APIRoute.c_str());
+	if (!checkURL(stopRoute)) {
+		blog(LOG_ERROR, "FOV Service got invalid server URL: %s\n", stopRoute.c_str());
 		return;
 	}
 
 	nlohmann::json jsonPayload;
 	jsonPayload["streamId"] = streamKey;
 
-	blog(LOG_INFO, "FOV Service making request to backend %s\n", APIRoute.c_str());
+	blog(LOG_INFO, "FOV Service sending cleanup stop request to %s\n", stopRoute.c_str());
 
-	std::thread([APIRoute, jsonPayload]() {
-		try {
-			SimpleCurlRequest request(APIRoute, SimpleCurlRequest::HTTP_POST);
-			request.setHeaders({"Content-Type: application/json"});
-			request.setRequestPayload(jsonPayload.dump());
-			request.performRequest();
+	try {
+		SimpleCurlRequest request(stopRoute, SimpleCurlRequest::HTTP_POST);
+		request.setHeaders({"Content-Type: application/json"});
+		request.setRequestPayload(jsonPayload.dump());
+		request.performRequest(3);
 
-			blog(LOG_INFO, "FOV: Stop request finished background thread: backend [HTTP %d]: %s\n",
-			     request.getResponseCode(), request.getResponseContent().c_str());
+		blog(LOG_INFO, "FOV Service cleanup stop finished [HTTP %d]: %s\n", request.getResponseCode(),
+		     request.getResponseContent().c_str());
+	} catch (const std::exception &e) {
+		blog(LOG_ERROR, "FOV Service cleanup stop error: %s\n", e.what());
+	}
+}
 
-		} catch (const std::exception &e) {
-			blog(LOG_ERROR, "FOV Service stop error: %s\n", e.what());
-		}
-	}).detach();
+/**
+ * @brief Deactivate the service and notify the backend API to terminate the streaming session.
+ */
+void FOVService::deactivate(void) noexcept
+{
+	blog(LOG_INFO, "FOV Service deactivated\n");
 
 	started = false;
 	active = false;
+
+	sendStopRequest();
 }
 
 extern "C" {
