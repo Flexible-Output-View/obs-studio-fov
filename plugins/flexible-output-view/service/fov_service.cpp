@@ -332,7 +332,7 @@ const char *FOVService::getURL(void) noexcept
 		} else if (statusCode == 409) {
 			blog(LOG_WARNING,
 			     "FOV: Stream already registered with no cached SRT URL; releasing stale session\n");
-			this->srtURL.clear();
+			this->ingestURL.clear();
 			started = false;
 			sendStopRequest();
 			return "\0";
@@ -373,7 +373,7 @@ void FOVService::sendStopRequest() const noexcept
 		protocol = obs_service_get_protocol(service);
 	}
 	if (protocol == "MoQ") {
-		APIRoute = backendURL + API_MOQ_STOP_ROUTE;
+		stopRoute = backendURL + API_MOQ_STOP_ROUTE;
 	}
 
 	if (!checkURL(stopRoute)) {
