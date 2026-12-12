@@ -26,6 +26,10 @@ static OBSServiceAutoRelease g_fovService;
 #define FOV_INTEGRATION_TEST_KEY "IntegrationTestKey"
 #endif
 
+#ifndef FOV_INTEGRATION_TEST_SERVER
+#define FOV_INTEGRATION_TEST_SERVER "http://localhost:4000"
+#endif
+
 void disable_default_audio_sources()
 {
 	blog(LOG_INFO, "[FOV Test] Unbinding default desktop and mic audio sources...");
@@ -131,7 +135,7 @@ void configure_service(OBSServiceAutoRelease &service)
 	OBSDataArrayAutoRelease videoArray = obs_data_array_create();
 	OBSDataArrayAutoRelease audioArray = obs_data_array_create();
 
-	obs_data_set_string(data, "server", "http://localhost:4000");
+	obs_data_set_string(data, "server", FOV_INTEGRATION_TEST_SERVER);
 	obs_data_set_string(data, "key", FOV_INTEGRATION_TEST_KEY);
 
 	for (int i = 1; i <= 2; i++) {
