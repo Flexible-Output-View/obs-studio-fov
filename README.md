@@ -24,6 +24,17 @@ This repository contains a customized distribution of **OBS Studio**, specifical
 
 ---
 
+## 📄 License
+
+This fork is distributed under **GPL-2.0-or-later**: the `COPYING` file is
+the GPL version 2 text, and the source headers (e.g. `libobs/obs.c`) grant
+the code under version 2 or any later version. Upstream OBS code remains
+under its authors' copyright; FOV modifications are by The FOV Team (see
+`AUTHORS`). Bundled and linked dependencies keep their own licenses —
+see [docs/licenses.md](./docs/licenses.md) for the verified inventory.
+
+---
+
 ## 👥 Maintainers
 
 | Name | GitHub |
