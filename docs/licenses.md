@@ -8,7 +8,7 @@
 ## In short
 
 - **Every dependency can be used in a GPL project, except one:** FDK AAC,
-  which is only in our Flatpak ([details](#the-one-problem-fdk-aac-in-the-flatpak)).
+  which is only in our Flatpak ([details](#known-exception-fdk-aac-in-the-flatpak)).
 - **Our source code stays under GPL-2.0-or-later. The programs we release
   are under GPL version 3**, because some of the parts they contain need
   it ([details](#why-our-releases-are-under-gpl-version-3)).
@@ -111,7 +111,7 @@ the ones of the system.
 | zstd | updater (Windows) | BSD-3-Clause or GPL-2.0, at our choice | [zstd.h](https://github.com/facebook/zstd/blob/v1.5.6/lib/zstd.h) |
 | Sparkle | frontend (macOS) | MIT | [LICENSE](https://github.com/sparkle-project/Sparkle/blob/2.6.4/LICENSE) |
 | libVLC | vlc-video, loaded only if the user has VLC | LGPL-2.1-or-later | [libvlc.h](https://github.com/videolan/vlc/blob/master/include/vlc/libvlc.h) |
-| **FDK AAC** | obs-libfdk, **Flatpak only** | Fraunhofer FDK AAC license: ⚠️ **not compatible with the GPL**, [see below](#the-one-problem-fdk-aac-in-the-flatpak) | [NOTICE](https://github.com/mstorsjo/fdk-aac/blob/master/NOTICE) |
+| **FDK AAC** | obs-libfdk, **Flatpak only** | Fraunhofer FDK AAC license: ⚠️ **not compatible with the GPL**, [see below](#known-exception-fdk-aac-in-the-flatpak) | [NOTICE](https://github.com/mstorsjo/fdk-aac/blob/master/NOTICE) |
 
 Linux only:
 
@@ -159,7 +159,7 @@ In practice, nothing changes for people who use or modify FOV Software:
 they must still keep the notices, give the source code, and stay under the
 GPL.
 
-## The one problem: FDK AAC in the Flatpak
+## Known exception: FDK AAC in the Flatpak
 
 `build-aux/com.flexible_output_view.FOV.json` has `-DENABLE_LIBFDK=ON`, like
 the Flatpak of OBS Studio. It adds an audio encoder that uses the FDK AAC
@@ -168,12 +168,21 @@ library. The Free Software Foundation says that its license is
 
 - **Where:** only the Flatpak. The option is off by default, so the Windows
   and macOS releases do not have it.
-- **Solution:** set it to `OFF`. The program then uses the AAC encoder of
-  FFmpeg (`frontend/widgets/OBSBasic.cpp`).
+- **Our choice:** we know about it, and we keep the same setup as OBS Studio.
+- **If you distribute your own Flatpak** and want to avoid the question, set
+  the option to `OFF`. The program then uses the AAC encoder of FFmpeg, which
+  is already the default one for FOV streams (`frontend/utility/FOVSystem.hpp`).
 
-## Actions
+## Notices shipped with the program
 
-1. Turn off `ENABLE_LIBFDK` in the Flatpak (see above).
-2. Ship the third-party license notices with the programs we release.
-3. Check this file again when the OBS version, `buildspec.json` or
-   `build-aux/modules/` changes.
+The license texts are in `frontend/data/license/`, which is copied into every
+release:
+
+| File | Content |
+| :--- | :--- |
+| `gplv2.txt` | GPL version 2, shown in the About window |
+| `gplv3.txt` | GPL version 3, the license of the programs we release |
+| `third-party-notices.txt` | Copyright and license of each part made by other projects |
+
+Check this page and `third-party-notices.txt` again when the OBS version,
+`buildspec.json` or `build-aux/modules/` changes.
