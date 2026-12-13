@@ -2,8 +2,8 @@
 
 `obs-studio-fov` publishes a CycloneDX SBOM to a self-hosted
 [OWASP Dependency-Track](https://dependencytrack.org) server. The shared
-server and its bootstrap tooling live in `/Users/raphael/Code/DependencyTrack`
-(see its `README.md`).
+server and its bootstrap tooling live in a separate `DependencyTrack` folder,
+outside this repository.
 
 ## Project
 
