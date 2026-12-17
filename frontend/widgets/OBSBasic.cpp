@@ -1894,6 +1894,28 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
 		GetFPSCommon(num, den);
 }
 
+void OBSBasic::fov_show_error(const char *error)
+{
+	QCoreApplication *app = QCoreApplication::instance();
+	if (!app)
+		return;
+
+	QString errorCopy = error ? QT_UTF8(error) : QStringLiteral("Unknown error");
+	QString title = QStringLiteral("FOV Error");
+	QPointer<OBSBasic> basic = OBSBasic::Get();
+	if (!basic)
+		return;
+
+	QMetaObject::invokeMethod(
+		basic,
+		[basic, errorCopy, title]() {
+			if (basic && !basic->Closing()) {
+				QMessageBox::warning(basic, title, errorCopy);
+			}
+		},
+		Qt::QueuedConnection);
+}
+
 config_t *OBSBasic::Config() const
 {
 	return activeConfiguration;

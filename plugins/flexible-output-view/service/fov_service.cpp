@@ -9,9 +9,11 @@
 #include "fov_service.hpp"
 #include "curl_wrapper.hpp"
 #include "obs-data.h"
+#include "obs-frontend-api.h"
 #include "util/base.h"
 #include <nlohmann/json_fwd.hpp>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -235,7 +237,7 @@ const char *FOVService::getConnectInfo(uint32_t type) noexcept
 const char *FOVService::getURL(void) noexcept
 {
 	if (backendURL.empty() || nbVideoTracks == 0) {
-		blog(LOG_WARNING, "FOV Service is misconfigured nbVideoTracks:%ld nbAudioTracks:%ld server:%s\n",
+		blog(LOG_WARNING, "FOV Service is misconfigured: nbVideoTracks=%zu nbAudioTracks=%zu server=%s",
 		     nbVideoTracks, nbAudioTracks, backendURL.c_str());
 		return nullptr;
 	}
@@ -247,9 +249,25 @@ const char *FOVService::getURL(void) noexcept
 	const std::string APIRoute = backendURL + API_FFMPEG_START_ROUTE;
 
 	if (!checkURL(APIRoute)) {
-		blog(LOG_ERROR, "FOV Service got invalid server URL: %s\n", APIRoute.c_str());
+		blog(LOG_ERROR, "FOV Service got invalid server URL: %s", APIRoute.c_str());
+		fov_show_error_popup(
+			fmtStr("FOV was provided an invalid server URL (%s), please check FOV service settings.",
+			       APIRoute.c_str())
+				.c_str());
 		return "\0";
 	}
+
+	auto resetAndFail = [this](bool stopSession, const char *popupMsg) -> const char * {
+		this->srtURL.clear();
+		started = false;
+		if (stopSession) {
+			sendStopRequest();
+		}
+		if (popupMsg) {
+			fov_show_error_popup(popupMsg);
+		}
+		return "\0";
+	};
 
 	nlohmann::json jsonPayload;
 	jsonPayload["streamId"] = streamKey;
@@ -259,9 +277,9 @@ const char *FOVService::getURL(void) noexcept
 	jsonPayload["audioTrackNames"] = audioTrackNames;
 
 	blog(LOG_INFO, "FOV Service making request to backend %s\n", APIRoute.c_str());
+
 	try {
 		SimpleCurlRequest request(APIRoute, SimpleCurlRequest::HTTP_POST);
-
 		request.setHeaders({"Content-Type: application/json"});
 		request.setRequestPayload(jsonPayload.dump());
 		request.performRequest(3);
@@ -271,66 +289,64 @@ const char *FOVService::getURL(void) noexcept
 
 		if (statusCode == 200) {
 			blog(LOG_INFO,
-			     "FOV Service backend acknowledged %zu video tracks and %zu audio tracks [HTTP %d]: %s\n",
+			     "FOV Service backend acknowledged %zu video tracks and %zu audio tracks [HTTP %d]: %s",
 			     nbVideoTracks, nbAudioTracks, statusCode, responseBody.c_str());
 
 			nlohmann::json response;
 			try {
 				response = nlohmann::json::parse(responseBody);
 			} catch (const nlohmann::json::parse_error &e) {
-				blog(LOG_ERROR, "FOV Service invalid JSON response: %s\n", e.what());
-				this->srtURL.clear();
-				started = false;
-				sendStopRequest();
-				return "\0";
+				blog(LOG_ERROR, "FOV Service invalid JSON response: %s", e.what());
+				return resetAndFail(true, fmtStr("FOV got an invalid JSON response from %s: %s",
+								 APIRoute.c_str(), e.what())
+								  .c_str());
 			}
 
 			if (!response.contains("srtUrl") || !response["srtUrl"].is_string()) {
-				blog(LOG_ERROR, "FOV Service received incomplete response: %s\n", responseBody.c_str());
-				this->srtURL.clear();
-				started = false;
-				sendStopRequest();
-				return "\0";
+				blog(LOG_ERROR, "FOV Service received incomplete response: %s", responseBody.c_str());
+				return resetAndFail(
+					true,
+					fmtStr("FOV got an incomplete response from %s (missing string 'srtUrl', body: %s)",
+					       APIRoute.c_str(), responseBody.c_str())
+						.c_str());
 			}
 
 			const std::string tmpSRT = response["srtUrl"].get<std::string>();
 			if (!checkURL(tmpSRT, "srt")) {
-				blog(LOG_ERROR, "FOV Service got invalid SRT URL: %s\n", tmpSRT.c_str());
-				this->srtURL.clear();
-				started = false;
-				sendStopRequest();
-				return "\0";
+				blog(LOG_ERROR, "FOV Service got invalid SRT URL: %s", tmpSRT.c_str());
+				return resetAndFail(true, fmtStr("FOV got an invalid SRT ingest URL from %s: %s",
+								 APIRoute.c_str(), tmpSRT.c_str())
+								  .c_str());
 			}
 
 			this->srtURL = tmpSRT;
 			started = true;
-			blog(LOG_INFO, "FOV Service got SRT url = %s\n", srtURL.c_str());
+			blog(LOG_INFO, "FOV Service got SRT url = %s", srtURL.c_str());
 			return srtURL.c_str();
-
-		} else if (statusCode == 409 && !srtURL.empty()) {
-			blog(LOG_WARNING, "FOV: Stream already registered, reusing SRT url = %s\n", srtURL.c_str());
-			started = true;
-			return srtURL.c_str();
-
-		} else if (statusCode == 409) {
-			blog(LOG_WARNING,
-			     "FOV: Stream already registered with no cached SRT URL; releasing stale session\n");
-			this->srtURL.clear();
-			started = false;
-			sendStopRequest();
-			return "\0";
-
-		} else {
-			blog(LOG_ERROR, "FOV: Backend returned error [HTTP %d]: %s\n", statusCode,
-			     responseBody.c_str());
-			started = false;
-			return "\0";
 		}
 
+		if (statusCode == 409 && !srtURL.empty()) {
+			blog(LOG_WARNING, "FOV: Stream already registered, reusing SRT url = %s", srtURL.c_str());
+			started = true;
+			return srtURL.c_str();
+		}
+
+		if (statusCode == 409) {
+			blog(LOG_WARNING,
+			     "FOV: Stream already registered with no cached SRT URL; releasing stale session");
+			return resetAndFail(true, nullptr);
+		}
+
+		blog(LOG_ERROR, "FOV server returned an error [HTTP %d] for %s: %s", statusCode, APIRoute.c_str(),
+		     responseBody.c_str());
+		return resetAndFail(false, fmtStr("FOV server (%s) returned an error [HTTP %d] %s", APIRoute.c_str(),
+						  statusCode, responseBody.c_str())
+						   .c_str());
+
 	} catch (const std::exception &e) {
-		blog(LOG_ERROR, "FOV Service error: %s\n", e.what());
-		started = false;
-		return "\0";
+		blog(LOG_ERROR, "FOV Service request exception for %s: %s", APIRoute.c_str(), e.what());
+		return resetAndFail(
+			false, fmtStr("FOV service internal error calling %s: %s", APIRoute.c_str(), e.what()).c_str());
 	}
 }
 

@@ -37,6 +37,25 @@ void registerFOVService(void);
 }
 
 /**
+ * @brief Helper string format function
+ * @tparam Args List of arguments
+ * @param fmt format string
+ * @param args Value
+ * @return std::string Formatted string
+ */
+template<typename... Args>
+static std::string fmtStr(const char *fmt, Args &&...args)
+{
+	int size = std::snprintf(nullptr, 0, fmt, std::forward<Args>(args)...);
+	if (size <= 0) {
+		return {};
+	}
+	std::string out(static_cast<size_t>(size), '\0');
+	std::snprintf(out.data(), out.size() + 1, fmt, std::forward<Args>(args)...);
+	return out;
+}
+
+/**
  * @class FOVService
  * @brief Custom OBS service class managing backend API signaling and multi-track connection configurations.
  */

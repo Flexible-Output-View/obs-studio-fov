@@ -56,6 +56,11 @@ static char **convert_string_list(vector<string> &strings)
 
 /* ------------------------------------------------------------------------- */
 
+void fov_show_error_popup(const char *errorMSG)
+{
+	c->fov_show_error_popup(errorMSG);
+}
+
 void *obs_frontend_get_main_window(void)
 {
 	return !!callbacks_valid() ? c->obs_frontend_get_main_window() : nullptr;
