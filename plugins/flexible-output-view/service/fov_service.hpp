@@ -43,8 +43,7 @@ void registerFOVService(void);
  * @param args Value
  * @return std::string Formatted string
  */
-template<typename... Args>
-static std::string fmtStr(const char *fmt, Args &&...args)
+template<typename... Args> static std::string fmtStr(const char *fmt, Args &&...args)
 {
 	int size = std::snprintf(nullptr, 0, fmt, std::forward<Args>(args)...);
 	if (size <= 0) {
