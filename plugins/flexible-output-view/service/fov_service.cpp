@@ -257,8 +257,10 @@ const char *FOVService::getURL(void) noexcept
 		return "\0";
 	}
 
-	auto resetAndFail = [this](bool stopSession, const char *popupMsg) -> const char * {
-		this->srtURL.clear();
+	auto resetAndFail = [this](bool stopSession, bool clearCachedURL, const char *popupMsg) -> const char * {
+		if (clearCachedURL) {
+			this->srtURL.clear();
+		}
 		started = false;
 		if (stopSession) {
 			sendStopRequest();
@@ -297,15 +299,16 @@ const char *FOVService::getURL(void) noexcept
 				response = nlohmann::json::parse(responseBody);
 			} catch (const nlohmann::json::parse_error &e) {
 				blog(LOG_ERROR, "FOV Service invalid JSON response: %s", e.what());
-				return resetAndFail(true, fmtStr("FOV got an invalid JSON response from %s: %s",
-								 APIRoute.c_str(), e.what())
-								  .c_str());
+				return resetAndFail(true, true,
+						    fmtStr("FOV got an invalid JSON response from %s: %s",
+							   APIRoute.c_str(), e.what())
+							    .c_str());
 			}
 
 			if (!response.contains("srtUrl") || !response["srtUrl"].is_string()) {
 				blog(LOG_ERROR, "FOV Service received incomplete response: %s", responseBody.c_str());
 				return resetAndFail(
-					true,
+					true, true,
 					fmtStr("FOV got an incomplete response from %s (missing string 'srtUrl', body: %s)",
 					       APIRoute.c_str(), responseBody.c_str())
 						.c_str());
@@ -314,9 +317,10 @@ const char *FOVService::getURL(void) noexcept
 			const std::string tmpSRT = response["srtUrl"].get<std::string>();
 			if (!checkURL(tmpSRT, "srt")) {
 				blog(LOG_ERROR, "FOV Service got invalid SRT URL: %s", tmpSRT.c_str());
-				return resetAndFail(true, fmtStr("FOV got an invalid SRT ingest URL from %s: %s",
-								 APIRoute.c_str(), tmpSRT.c_str())
-								  .c_str());
+				return resetAndFail(true, true,
+						    fmtStr("FOV got an invalid SRT ingest URL from %s: %s",
+							   APIRoute.c_str(), tmpSRT.c_str())
+							    .c_str());
 			}
 
 			this->srtURL = tmpSRT;
@@ -334,19 +338,21 @@ const char *FOVService::getURL(void) noexcept
 		if (statusCode == 409) {
 			blog(LOG_WARNING,
 			     "FOV: Stream already registered with no cached SRT URL; releasing stale session");
-			return resetAndFail(true, nullptr);
+			return resetAndFail(true, true, nullptr);
 		}
 
 		blog(LOG_ERROR, "FOV server returned an error [HTTP %d] for %s: %s", statusCode, APIRoute.c_str(),
 		     responseBody.c_str());
-		return resetAndFail(false, fmtStr("FOV server (%s) returned an error [HTTP %d] %s", APIRoute.c_str(),
-						  statusCode, responseBody.c_str())
-						   .c_str());
+		return resetAndFail(false, false,
+				    fmtStr("FOV server (%s) returned an error [HTTP %d] %s", APIRoute.c_str(),
+					   statusCode, responseBody.c_str())
+					    .c_str());
 
 	} catch (const std::exception &e) {
 		blog(LOG_ERROR, "FOV Service request exception for %s: %s", APIRoute.c_str(), e.what());
 		return resetAndFail(
-			false, fmtStr("FOV service internal error calling %s: %s", APIRoute.c_str(), e.what()).c_str());
+			false, false,
+			fmtStr("FOV service internal error calling %s: %s", APIRoute.c_str(), e.what()).c_str());
 	}
 }
 

@@ -58,7 +58,9 @@ static char **convert_string_list(vector<string> &strings)
 
 void fov_show_error_popup(const char *errorMSG)
 {
-	c->fov_show_error_popup(errorMSG);
+	if (!!callbacks_valid()) {
+		c->fov_show_error_popup(errorMSG);
+	}
 }
 
 void *obs_frontend_get_main_window(void)
