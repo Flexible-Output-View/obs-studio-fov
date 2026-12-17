@@ -50,7 +50,11 @@ template<typename... Args> static std::string fmtStr(const char *fmt, Args &&...
 		return {};
 	}
 	std::string out(static_cast<size_t>(size), '\0');
-	std::snprintf(out.data(), out.size() + 1, fmt, std::forward<Args>(args)...);
+	int written = std::snprintf(out.data(), out.size() + 1, fmt, std::forward<Args>(args)...);
+	if (written < 0 || static_cast<size_t>(written) > out.size()) {
+		return {};
+	}
+	out.resize(static_cast<size_t>(written));
 	return out;
 }
 
