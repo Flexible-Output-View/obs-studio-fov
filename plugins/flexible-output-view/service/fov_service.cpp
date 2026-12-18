@@ -8,6 +8,7 @@
 
 #include "fov_service.hpp"
 #include "curl_wrapper.hpp"
+#include "media-io/audio-io.h"
 #include "obs-data.h"
 #include "obs-frontend-api.h"
 #include "util/base.h"
@@ -237,9 +238,24 @@ const char *FOVService::getConnectInfo(uint32_t type) noexcept
 const char *FOVService::getURL(void) noexcept
 {
 	if (backendURL.empty() || nbVideoTracks == 0) {
-		blog(LOG_WARNING, "FOV Service is misconfigured: nbVideoTracks=%zu nbAudioTracks=%zu server=%s",
+		blog(LOG_ERROR, "FOV Service is misconfigured: nbVideoTracks=%zu nbAudioTracks=%zu server=%s",
 		     nbVideoTracks, nbAudioTracks, backendURL.c_str());
+		fov_show_error_popup(
+			"FOV service is not properly configured. Enter a valid server URL, stream key and make sure your scene has at least one video and audio track.");
 		return nullptr;
+	}
+
+	if (nbAudioTracks > MAX_AUDIO_TRACKS || nbVideoTracks > MAX_VIDEO_TRACKS) {
+		blog(LOG_ERROR,
+		     "FOV Service: your scene exceeds the maximum number of allowed tracks: nbVideoTracks=%zu/%zu max nbAudioTracks=%zu/%zu max",
+		     nbVideoTracks, static_cast<size_t>(MAX_VIDEO_TRACKS), nbAudioTracks,
+		     static_cast<size_t>(MAX_AUDIO_TRACKS));
+		fov_show_error_popup(
+			fmtStr("FOV Service: your scene exceeds the maximum supported tracks (video: %zu/%zu, audio: %zu/%zu). Reduce the number of tracks in your scene to continue.",
+			       nbVideoTracks, static_cast<size_t>(MAX_VIDEO_TRACKS), nbAudioTracks,
+			       static_cast<size_t>(MAX_AUDIO_TRACKS))
+				.c_str());
+		return "\0";
 	}
 
 	if (started && active) {

@@ -29,6 +29,9 @@
 
 #define API_FFMPEG_STOP_ROUTE "/ffmpeg/stop"       /**< API route used to terminate multi-track streaming. */
 
+#define MAX_VIDEO_TRACKS 10
+#define MAX_AUDIO_TRACKS MAX_AUDIO_MIXES
+
 extern "C" {
 /**
  * @brief Register the custom FOV service module with the OBS framework core.
