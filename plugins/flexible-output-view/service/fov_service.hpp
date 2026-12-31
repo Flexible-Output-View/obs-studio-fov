@@ -29,11 +29,36 @@
 
 #define API_FFMPEG_STOP_ROUTE "/ffmpeg/stop"       /**< API route used to terminate multi-track streaming. */
 
+#define MAX_VIDEO_TRACKS 10
+#define MAX_AUDIO_TRACKS MAX_AUDIO_MIXES
+
 extern "C" {
 /**
  * @brief Register the custom FOV service module with the OBS framework core.
  */
 void registerFOVService(void);
+}
+
+/**
+ * @brief Helper string format function
+ * @tparam Args List of arguments
+ * @param fmt format string
+ * @param args Value
+ * @return std::string Formatted string
+ */
+template<typename... Args> static std::string fmtStr(const char *fmt, Args &&...args)
+{
+	int size = std::snprintf(nullptr, 0, fmt, std::forward<Args>(args)...);
+	if (size <= 0) {
+		return {};
+	}
+	std::string out(static_cast<size_t>(size), '\0');
+	int written = std::snprintf(out.data(), out.size() + 1, fmt, std::forward<Args>(args)...);
+	if (written < 0 || static_cast<size_t>(written) > out.size()) {
+		return {};
+	}
+	out.resize(static_cast<size_t>(written));
+	return out;
 }
 
 /**

@@ -1,0 +1,32 @@
+name: FOV Formatting
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  clang-format:
+    name: FOV - clang-format check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install clang-format 19
+        run: pip install clang-format==19.1.1
+
+      - name: Check FOV formatting
+        run: bash ./.github/scripts/FOV/check_clang_format.sh

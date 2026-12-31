@@ -29,6 +29,11 @@ void *OBSStudioAPI::obs_frontend_get_main_window()
 	return (void *)main;
 }
 
+void OBSStudioAPI::fov_show_error_popup(const char *errorMSG)
+{
+	main->fov_show_error(errorMSG);
+}
+
 void *OBSStudioAPI::obs_frontend_get_main_window_handle()
 {
 	return (void *)main->winId();

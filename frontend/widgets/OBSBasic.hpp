@@ -292,6 +292,8 @@ private:
 	void GetFPSNanoseconds(uint32_t &num, uint32_t &den) const;
 	void GetConfigFPS(uint32_t &num, uint32_t &den) const;
 
+	void fov_show_error(const char *error);
+
 	OBSPromptResult PromptForName(const OBSPromptRequest &request, const OBSPromptCallback &callback);
 
 	// TODO: Remove, orphaned instance method
